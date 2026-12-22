@@ -35,20 +35,20 @@ pnpm add developer-icons
 Import named icon components from the `developer-icons` package and use them just like any other React component, with props/attributes similar to those of an SVG:
 
 ```javascript
-import { HtmlIcon, JavascriptIcon } from "developer-icons";
+import { HTML5, JavaScript } from "developer-icons";
 
 //inside your React component JSX
 export const YourReactComponent = () => {
   return (
     <div>
-      <HtmlIcon className="html-icon" />
-      <JavascriptIcon size={52} style={{ marginLeft: 20 }} />
+      <HTML5 className="html-icon" />
+      <JavaScript size={52} style={{ marginLeft: 20 }} />
     </div>
   );
 };
 ```
 
-In this example, we import `HtmlIcon` and `JavascriptIcon` from the `developer-icons` package and use them within a React component. You can customize the icons by adjusting their `size`, `color`, `style`, and other properties.
+In this example, we import `HTML5` and `JavaScript` from the `developer-icons` package and use them within a React component. You can customize the icons by adjusting their `size`, `color`, `style`, and other properties.
 
 <div style="margin-top: 12px" />
 
