@@ -54,7 +54,10 @@ export const IconCard = ({ icon }: { icon: IconDataType }) => {
   }, [activeTooltip, showCopied]);
 
   return (
-    <div className="w-full max-w-[300px] h-44 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center gap-2 from-zinc-200/50 dark:from-zinc-950/25 to-zinc-200/75 dark:to-zinc-950/50 hover:bg-gradient-to-br group p-1.5 ">
+    <div
+      data-icon-name={icon.name}
+      className="w-full max-w-[300px] h-44 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col items-center justify-center gap-2 from-zinc-200/50 dark:from-zinc-950/25 to-zinc-200/75 dark:to-zinc-950/50 hover:bg-gradient-to-br group p-1.5 "
+    >
       {DynamicIcon ? (
         <DynamicIcon
           size={50}
@@ -71,6 +74,7 @@ export const IconCard = ({ icon }: { icon: IconDataType }) => {
             href={`${publicBaseUrl}/icons/${category
               .replace("DevOps & AI/ML", "DevOps")
               .replaceAll(" ", "-")}`}
+            data-category-link
           >
             <Badge
               variant={"secondary"}
