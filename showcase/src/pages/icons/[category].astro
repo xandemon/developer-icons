@@ -28,12 +28,19 @@ const categoryCountMap = iconsData.reduce(
 );
 
 // Filter iconsData based on the selected category
-const filteredIconsData =
+const filteredIconsData = (
   !category || category === "All"
     ? iconsData
     : iconsData.filter((icon) =>
         icon.categories.includes(category.replaceAll("-", " ") as CategoryType),
-      );
+      )
+)
+  .slice()
+  .sort(
+    (a, b) =>
+      Date.parse(b.addedAt) - Date.parse(a.addedAt) ||
+      a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
+  );
 ---
 
 <Layout
@@ -46,6 +53,7 @@ const filteredIconsData =
       {
         ["All", ...categoriesData].map((item) => (
           <a
+            data-category-link
             href={`${publicBaseUrl}/icons/${item.replace("DevOps & AI/ML", "DevOps").replaceAll(" ", "-")}`}
           >
             <Button
@@ -83,4 +91,32 @@ const filteredIconsData =
 
     <IconsList category={category} iconsData={filteredIconsData} client:load />
   </main>
+
+  <script is:inline>
+    const sort = new URLSearchParams(window.location.search).get("sort");
+    document.querySelectorAll("[data-category-link]").forEach((link) => {
+      const url = new URL(link.href);
+      if (sort === "alphabetical") url.searchParams.set("sort", sort);
+      link.href = url;
+    });
+
+    if (sort === "alphabetical") {
+      document.querySelectorAll("[data-sort-option]").forEach((button) => {
+        button.setAttribute(
+          "aria-pressed",
+          button.dataset.sortOption === sort ? "true" : "false",
+        );
+      });
+
+      const cards = [...document.querySelectorAll("[data-icon-name]")];
+      const grid = cards[0]?.parentElement;
+      cards
+        .sort((a, b) =>
+          (a.dataset.iconName ?? "")
+            .toLowerCase()
+            .localeCompare((b.dataset.iconName ?? "").toLowerCase()),
+        )
+        .forEach((card) => grid?.appendChild(card));
+    }
+  </script>
 </Layout>

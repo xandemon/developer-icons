@@ -61,7 +61,7 @@ Before you begin:
    ```bash
    npm run optimize-svgs
    ```
-4. Update the icons data for every icon in the `/lib/iconsData.ts` file in a consistent way according to rest of the data and arrange them in alphabetical order
+4. Update the icons data for every icon in the `/lib/iconsData.ts` file in a consistent way according to rest of the data and arrange them in alphabetical order. Include the icon's `addedAt` date as an ISO timestamp.
 5. Build the project to generate the new icon components:
    ```bash
    npm run build
