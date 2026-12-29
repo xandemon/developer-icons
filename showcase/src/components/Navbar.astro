@@ -2,6 +2,7 @@
 import { GitHubDark, GitHubLight, NPM } from "developer-icons";
 import { DisclaimerAlert } from "./disclaimerAlert";
 import { ThemeToggle } from "./ui/themeToggle";
+import { Heart } from "lucide-react";
 import { publicBaseUrl } from "@/config";
 import { cn } from "@/lib/utils";
 
@@ -78,5 +79,21 @@ const matchSamePage = (href: string) => {
     >
       <NPM size={20} /></a
     >
+    <a
+      href="https://buymemomo.com/xandemon"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="hidden md:inline-flex items-center gap-1.5 border border-pink-500 text-pink-500 text-sm font-medium hover:bg-pink-50 hover:text-pink-600 rounded-full px-2.5 py-1 transition-colors dark:border-pink-400 dark:text-pink-400 dark:hover:bg-pink-500/10 dark:hover:text-pink-400"
+    >
+      Support <Heart size={18} className="fill-current" />
+    </a>
+    <a
+      href="https://buymemomo.com/xandemon"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="inline-block md:hidden border border-pink-500 text-pink-500 hover:bg-pink-50 hover:text-pink-600 rounded-full p-1 transition-colors dark:border-pink-400 dark:text-pink-400 dark:hover:bg-pink-500/10 dark:hover:text-pink-400"
+    >
+      <Heart size={18} className="fill-current" />
+    </a>
   </nav>
 </div>
