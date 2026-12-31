@@ -3002,6 +3002,15 @@ export const iconsData: IconDataType[] = [
     url: "https://zen-browser.app/",
   },
   {
+    id: "zipline",
+    name: "Zipline",
+    path: "icons/zipline.svg",
+    addedAt: "2026-12-31T11:40:00+02:00",
+    categories: ["DevOps"],
+    keywords: ["zipline", "ci/cd", "github actions", "runners"],
+    url: "https://zipline.fast",
+  },
+  {
     id: "zod",
     name: "Zod",
     path: "icons/zod.svg",
