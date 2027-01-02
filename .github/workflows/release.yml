@@ -2,59 +2,198 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*.*.*"
+    branches:
+      - main
+    paths:
+      - package.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-publish:
+  check-release:
+    name: Check release version
     runs-on: ubuntu-latest
-
+    outputs:
+      should_release: ${{ steps.check.outputs.should_release }}
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
     steps:
-      # Checkout the repository
-      - uses: actions/checkout@v4
-
-      # Set up Node.js
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v7
         with:
-          node-version: "20"
+          fetch-depth: 0
 
-      # Install dependencies
-      - run: npm ci
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
 
-      # Run tests
-      - run: npm test
+      - name: Check whether version is already released
+        id: check
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          LOCK_VERSION=$(node -p "require('./package-lock.json').version")
+          if [ "$VERSION" != "$LOCK_VERSION" ]; then
+            echo "package.json version (${VERSION}) does not match package-lock.json version (${LOCK_VERSION})"
+            exit 1
+          fi
+          TAG="v${VERSION}"
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "Tag ${TAG} already exists; skipping release."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Tag ${TAG} does not exist; release will run."
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
-      # Build the package
-      - run: npm run build
+  publish:
+    name: Publish package
+    needs: check-release
+    if: needs.check-release.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      HUSKY: "0"
+      VERSION: ${{ needs.check-release.outputs.version }}
+      TAG: ${{ needs.check-release.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-      # Publish to npm
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify code
+        run: npm run generate:icons && npm run verify:root
+
+      - name: Build package
+        run: npm run build
+
       - name: Publish to npm
-        run: npm publish --access public
+        run: |
+          if npm view "developer-icons@${VERSION}" version >/dev/null 2>&1; then
+            echo "developer-icons@${VERSION} is already published; skipping npm publish."
+          else
+            npm publish --provenance --access public
+          fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      # Draft GitHub release (only if previous steps succeeded)
-      - name: Draft GitHub Release with commit body
-        if: success()
-        id: draft_release
+      - name: Create and push release tag
         run: |
-          TAG=${{ github.ref_name }}
-          CHANGES=$(git log $(git describe --tags ${TAG}^..${TAG}) 2>/dev/null || git rev-list --max-parents=0 HEAD)..${TAG} --pretty=format:'- %s (%h)')
-          gh release create $TAG --draft --title "$TAG" --notes "$CHANGES"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "Tag ${TAG} already exists locally."
+          else
+            git tag "${TAG}"
+          fi
+          git push origin "refs/tags/${TAG}"
 
-      # Commit showcase update (only if previous steps succeeded)
-      - name: Commit showcase update
-        if: success()
+  draft-release:
+    name: Draft GitHub release
+    needs: [check-release, publish]
+    if: needs.check-release.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.check-release.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PREVIOUS_TAG=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
+          {
+            echo "## What's Changed"
+            echo
+            if [ -n "$PREVIOUS_TAG" ]; then
+              git log "${PREVIOUS_TAG}..${TAG}" --pretty=format:'- %s (%h)'
+            else
+              git log "${TAG}" --pretty=format:'- %s (%h)'
+            fi
+            echo
+          } > release-notes.md
+          gh release create "$TAG" --draft --title "$TAG" --notes-file release-notes.md
+
+  update-showcase:
+    name: Update showcase dependency
+    needs: [check-release, publish]
+    if: needs.check-release.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      HUSKY: "0"
+      VERSION: ${{ needs.check-release.outputs.version }}
+      TAG: ${{ needs.check-release.outputs.tag }}
+      BRANCH: chore/showcase-${{ needs.check-release.outputs.tag }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Update showcase dependency
+        working-directory: showcase
+        run: npm install "developer-icons@${VERSION}" --save
+
+      - name: Commit and push showcase update branch
+        id: update
         run: |
           git config user.name "${{ github.repository_owner }}"
-          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@github.com"
-          npm --prefix ${{ env.SHOWCASE_DIR }} install developer-icons@${TAG} --save
-          git add .
-          git commit -m "(skip ci) Update showcase with ${TAG}" || true
-          git push origin main
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add showcase/package.json showcase/package-lock.json
+          if git diff --cached --quiet; then
+            echo "Showcase is already up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git switch -c "${BRANCH}"
+          git commit -m "chore(showcase): update developer-icons to ${TAG}"
+          git push --force origin "HEAD:refs/heads/${BRANCH}"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open showcase update pull request
+        if: steps.update.outputs.changed == 'true'
         env:
-          SHOWCASE_DIR: ../showcase
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          EXISTING_PR=$(gh pr list --head "${BRANCH}" --state open --json number --jq '.[0].number')
+          if [ -n "$EXISTING_PR" ]; then
+            echo "Pull request #${EXISTING_PR} already exists for ${BRANCH}."
+            exit 0
+          fi
+          gh pr create \
+            --base main \
+            --head "${BRANCH}" \
+            --title "chore(showcase): update developer-icons to ${TAG}" \
+            --body "Automated showcase dependency update for ${TAG}."
