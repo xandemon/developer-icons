@@ -1,56 +1,60 @@
-name: Publish NPM Package and Create Release
+name: Release
 
 on:
   push:
     tags:
       - "v*.*.*"
-  workflow_dispatch:
-
-permissions:
-  contents: write
-  packages: write
-  id-token: write
 
 jobs:
-  release:
-    name: Publish and Release
+  build-and-publish:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      # Checkout the repository
+      - uses: actions/checkout@v4
 
-      #   - name: Install pnpm
-      #     uses: pnpm/action-setup@v4
-      #     with:
-      #       version: 9
-      #       run_install: false
-      - name: Set up Node.js
+      # Set up Node.js
+      - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          registry-url: "https://registry.npmjs.org/"
-          node-version: "24"
-        #   cache: pnpm
+          node-version: "20"
 
-      - name: Install dependencies
-        run: npm ci
-        # run: pnpm install --frozen-lockfile
+      # Install dependencies
+      - run: npm ci
 
-      - name: Build the package
-        run: npm run build --if-present
+      # Run tests
+      - run: npm test
 
-      - name: Publish to NPM
-        run: npm publish
+      # Build the package
+      - run: npm run build
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
-        with:
-          tag_name: ${{ github.ref_name }}
-          draft: true
-          #   body: |
-          #     Changes in this release:
-          #     - New version published to npm: ${{ github.ref }}
-          files: |
-            dist/*.js
+      # Publish to npm
+      - name: Publish to npm
+        run: npm publish --access public
         env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      # Draft GitHub release (only if previous steps succeeded)
+      - name: Draft GitHub Release with commit body
+        if: success()
+        id: draft_release
+        run: |
+          TAG=${{ github.ref_name }}
+          CHANGES=$(git log $(git describe --tags ${TAG}^..${TAG}) 2>/dev/null || git rev-list --max-parents=0 HEAD)..${TAG} --pretty=format:'- %s (%h)')
+          gh release create $TAG --draft --title "$TAG" --notes "$CHANGES"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Commit showcase update (only if previous steps succeeded)
+      - name: Commit showcase update
+        if: success()
+        run: |
+          git config user.name "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@github.com"
+          npm --prefix ${{ env.SHOWCASE_DIR }} install developer-icons@${TAG} --save
+          git add .
+          git commit -m "(skip ci) Update showcase with ${TAG}" || true
+          git push origin main
+        env:
+          SHOWCASE_DIR: ../showcase
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
