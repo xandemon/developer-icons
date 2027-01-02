@@ -95,6 +95,19 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
+      - name: Wait for published version to be available
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS -H "Cache-Control: no-cache" "https://registry.npmjs.org/developer-icons/${VERSION}" >/dev/null; then
+              echo "developer-icons@${VERSION} is available on npm."
+              exit 0
+            fi
+            echo "Waiting for developer-icons@${VERSION} to become available (attempt ${attempt}/60)..."
+            sleep 10
+          done
+          echo "Timed out waiting for developer-icons@${VERSION} to become available on npm."
+          exit 1
+
       - name: Create and push release tag
         run: |
           if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
