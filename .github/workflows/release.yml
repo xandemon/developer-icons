@@ -155,7 +155,7 @@ jobs:
     if: needs.check-release.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     env:
       HUSKY: "0"
       VERSION: ${{ needs.check-release.outputs.version }}
@@ -166,6 +166,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          token: ${{ secrets.RELEASE_UPDATE_TOKEN }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
