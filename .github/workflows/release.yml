@@ -155,19 +155,18 @@ jobs:
     if: needs.check-release.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     env:
       HUSKY: "0"
       VERSION: ${{ needs.check-release.outputs.version }}
       TAG: ${{ needs.check-release.outputs.tag }}
-      BRANCH: chore/showcase-${{ needs.check-release.outputs.tag }}
     steps:
       - name: Checkout main
         uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
+          token: ${{ secrets.RELEASE_UPDATE_TOKEN }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -179,34 +178,16 @@ jobs:
         working-directory: showcase
         run: npm install "developer-icons@${VERSION}" --save
 
-      - name: Commit and push showcase update branch
-        id: update
+      - name: Commit and push showcase update
         run: |
           git config user.name "${{ github.repository_owner }}"
           git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
           git add showcase/package.json showcase/package-lock.json
           if git diff --cached --quiet; then
             echo "Showcase is already up to date."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git switch -c "${BRANCH}"
           git commit -m "chore(showcase): update developer-icons to ${TAG}"
-          git push --force origin "HEAD:refs/heads/${BRANCH}"
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-
-      - name: Open showcase update pull request
-        if: steps.update.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          EXISTING_PR=$(gh pr list --head "${BRANCH}" --state open --json number --jq '.[0].number')
-          if [ -n "$EXISTING_PR" ]; then
-            echo "Pull request #${EXISTING_PR} already exists for ${BRANCH}."
-            exit 0
-          fi
-          gh pr create \
-            --base main \
-            --head "${BRANCH}" \
-            --title "chore(showcase): update developer-icons to ${TAG}" \
-            --body "Automated showcase dependency update for ${TAG}."
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
